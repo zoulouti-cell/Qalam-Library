@@ -126,6 +126,14 @@
     } catch { out.textContent = 'تعذرت المقارنة.'; }
   }
 
+  /* أيقونات خطية بنمط أيقونات الرأس الأخرى (خط 1.7، تلوّن بلون الزر)، بدل رموز الإيموجي الملوّنة */
+  const lineIcon = paths => '<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+  const ICON = {
+    addToCase: lineIcon('<path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/>'),
+    follow: lineIcon('<path d="M10.268 21a2 2 0 0 0 3.464 0"/><path d="M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326"/>'),
+    folder: lineIcon('<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>'),
+  };
+
   /* ---------- «أضِف إلى ملف» في منصة قلم ---------- */
   function addToCase() {
     const doc = bridge().state.document; if (!doc) return;
@@ -137,7 +145,7 @@
     const tools = document.querySelector('#reader .reader-header-tools');
     if (!tools || document.getElementById('readerAddToCase')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'readerAddToCase'; b.className = 'icon-button reader-add-case';
-    b.title = 'أضِف هذه الوثيقة (أو المقطع المحدد) إلى ملف في مكتبك على منصة قلم'; b.setAttribute('aria-label', b.title); b.textContent = '⊕';
+    b.title = 'أضِف هذه الوثيقة (أو المقطع المحدد) إلى ملف في مكتبك على منصة قلم'; b.setAttribute('aria-label', b.title); b.innerHTML = ICON.addToCase;
     b.addEventListener('click', addToCase); tools.append(b);
   }
 
@@ -170,7 +178,7 @@
     const tools = document.querySelector('#reader .reader-header-tools');
     if (!tools || document.getElementById('readerFollow')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'readerFollow'; b.className = 'icon-button reader-add-case';
-    b.title = 'تابِع هذا القانون أو موضوعاً، ويصلكم بريد بكل جديد يخصه'; b.setAttribute('aria-label', b.title); b.textContent = '🔔';
+    b.title = 'تابِع هذا القانون أو موضوعاً، ويصلكم بريد بكل جديد يخصه'; b.setAttribute('aria-label', b.title); b.innerHTML = ICON.follow;
     b.addEventListener('click', openFollows); tools.append(b);
   }
 
@@ -224,7 +232,7 @@
     const tools = document.querySelector('#reader .reader-header-tools');
     if (!tools || document.getElementById('readerFolder')) return;
     const b = document.createElement('button'); b.type = 'button'; b.id = 'readerFolder'; b.className = 'icon-button reader-add-case';
-    b.title = 'أضِف هذه الوثيقة (أو المقطع المحدد) إلى ملف بحث، وصدّره Word أو PDF'; b.setAttribute('aria-label', b.title); b.textContent = '📁';
+    b.title = 'أضِف هذه الوثيقة (أو المقطع المحدد) إلى ملف بحث، وصدّره Word أو PDF'; b.setAttribute('aria-label', b.title); b.innerHTML = ICON.folder;
     b.addEventListener('mousedown', e => e.preventDefault());
     b.addEventListener('click', openFolders); tools.append(b);
   }
