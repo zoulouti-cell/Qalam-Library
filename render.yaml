@@ -40,3 +40,9 @@ services:
         sync: false
       - key: DEEPL_API_URL
         value: https://api-free.deepl.com
+      - key: LIBRARY_BACKUP_REPO
+        sync: false
+      - key: LIBRARY_BACKUP_GITHUB_TOKEN
+        sync: false
+      - key: LIBRARY_BACKUP_KEY
+        sync: false
