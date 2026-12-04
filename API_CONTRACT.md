@@ -83,3 +83,11 @@ normalizeSearch: NFKC; remove Arabic diacritics/tatweel; map alef variants to ا
 - `POST /api/admin/login` (shared admin password, no e-mail) works only while `LIBRARY_ADMIN_PASSWORD` is set; otherwise it answers 410. With the variable unset, admin sessions of the shared account (`env`/`legacy`) are rejected at once (`/api/session` → unauthenticated, `/api/admin/*` → 403); the reader-password sessions and individual accounts are unaffected. Production startup now requires only `LIBRARY_ACCESS_PASSWORD` and `LIBRARY_SESSION_SECRET`.
 - `LIBRARY_BOOTSTRAP_ADMIN_EMAIL` (optional): at every start the account with that e-mail is created (Google sign-in only, `createdBy:'bootstrap'`) or restored to `role:'admin'`, `active:true`, `accountStatus:'active'` (also lifting a permanent suspension). Audited as `bootstrap_admin_ensured` {created,from}, only when something changed; an invalid address is ignored with a log line. While set, that account cannot be demoted, suspended/permanently suspended or deleted from the panel (409).
 - `GET /api/admin/users` adds `sharedAdminEnabled` and, per user, `bootstrap`.
+
+## Admin: encrypted database backup
+
+Admin role required (like every `/api/admin/*` route); no secret ever leaves the server.
+
+- `GET /api/admin/backup` → `{ configured, missing: [ENV names], repo, at, file, bytes, documents, collections, partial?, error, failedAt, ageHours, stale, running }`. `stale` = configured and (last success older than 48 h, or a failure with no success yet).
+- `POST /api/admin/backup/run` → forces a backup now. `200` with the same status object; `409` when not configured (names the missing variables); `502` when the upload failed (status object includes `error`).
+- Files: `library-backup-N.bin` (N = UTC weekday + 1) in `LIBRARY_BACKUP_REPO`; format: `QLLB1` + 12-byte IV + 16-byte GCM tag + gzip(JSON) encrypted with a key derived from `LIBRARY_BACKUP_KEY`. Restore with `tools/restore-library-backup.mjs`.

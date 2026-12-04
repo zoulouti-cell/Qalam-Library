@@ -21,6 +21,7 @@ import { deeplApiKey,translateWithDeepL } from './src/deepl.mjs';
 import { speechCapabilities,transcribe,synthesize } from './src/speech.mjs';
 import { applyLocalCorrection,localCorrectionHistory,localOcrCandidate,revertLocalCorrection } from './src/editorial.mjs';
 import { connectAdminStore,sealSecret,openSecret,recordAudit,hashPassword,verifyPassword,Binary } from './src/admin-store.mjs';
+import { runBackup as runLibraryBackup,backupStatus as libraryBackupStatus,alertIfStale as alertLibraryBackupIfStale } from './src/backup.mjs';
 import { emailReady,ownerEmail,validEmail,activationToken,tokenDigest,safeToken,activationUrl,sendMail,activationMessage,notifyOwner,registrationConfirmUrl,registrationConfirmMessage,registrationApprovedMessage,registrationRejectedMessage } from './src/account-mail.mjs';
 import { googleLoginConfig,beginGoogleLogin,finishGoogleFlow,clearGoogleFlowCookie,exchangeGoogleCode,exchangeGoogleTokens,revokeGoogleToken,DRIVE_WRITE_SCOPE } from './src/google-login.mjs';
 import { setAgreementOverrides,countShelfPdfs,warmAgreementIndex,libraryDriveRoot,listDriveFolder,openDrivePdf,openDriveSourceFile,readDrivePdf,searchDrivePdfs,matchDrivePdf,listAgreementPdfs,agreementDriveIdFor,scanLibraryPdfs,scanFolderPdfs,resolveDocumentSourcePdf,resolveJudicialDrivePdf,driveOriginalsStatus,resolveOriginalsFolder,uploadOriginalFile,moveOriginalDriveFile,trashOriginalDriveFile,judicialFolderIdFor,frenchJudicialFolderIdFor,FRENCH_UPDATES_FOLDER_ID,MOROCCAN_UPDATES_FOLDER_ID,setDriveUserWriter,forgetDriveUserToken,probeDriveWriteAccess, isPendingCassationDriveItem, PENDING_CASSATION_FOLDER_ID } from './src/drive.mjs';
@@ -241,6 +242,14 @@ const driveMonitorTimer=setInterval(async()=>{
   catch(error){console.error('Scheduled Drive metadata scan failed:',error?.message||'unknown error');}
 },60*60_000);
 driveMonitorTimer.unref();
+/* نسخة احتياطية مشفّرة لقاعدة المكتبة (src/backup.mjs): تُستحق كل 23 ساعة، وبلا متغيراتها الثلاثة لا تفعل شيئًا. تنبيه المالك بالبريد إن تقادمت 48 ساعة. */
+async function libraryBackupTick(){
+  if(!adminStore)return;
+  try{await runLibraryBackup(adminStore,{actor:'scheduler'});}catch(error){console.error('Library backup failed:',error?.message||'unknown error');}
+  try{const owner=await configuredOwnerEmail();if(emailReady()&&validEmail(owner))await alertLibraryBackupIfStale(adminStore,async(subject,text)=>{try{await sendMail(owner,subject,text,'<div dir="rtl" style="font-family:Tahoma,sans-serif;white-space:pre-wrap">'+text.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]))+'</div>');return true;}catch{return false;}});}
+  catch(error){console.error('Library backup alert failed:',error?.message||'unknown error');}
+}
+const libraryBackupTimer=setInterval(libraryBackupTick,60*60_000);libraryBackupTimer.unref();setTimeout(libraryBackupTick,120_000).unref();
 let legalReportRun=null;
 async function runLegalReports(){
   if(!adminStore||legalReportRun)return;
@@ -1012,6 +1021,19 @@ const server=http.createServer(async(req,res)=>{
     if(p==='/api/admin/drive-monitor/run'&&req.method==='POST'){
       try{return send(req,res,200,await runDriveMetadataScan(auditActor(req)));}
       catch(error){return send(req,res,503,{available:false,status:'error',error:error.message||'تعذر فحص أرشيف Drive.'});}
+    }
+    if(p==='/api/admin/backup'&&req.method==='GET'){
+      if(!adminStore)return send(req,res,503,{error:'قاعدة إدارة المكتبة غير متاحة.'});
+      return send(req,res,200,await libraryBackupStatus(adminStore));
+    }
+    if(p==='/api/admin/backup/run'&&req.method==='POST'){
+      if(!adminStore)return send(req,res,503,{error:'قاعدة إدارة المكتبة غير متاحة.'});
+      let result;
+      try{result=await runLibraryBackup(adminStore,{force:true,actor:auditActor(req)});}
+      catch{const status=await libraryBackupStatus(adminStore);return send(req,res,502,{...status,reason:status.error,error:'تعذّر رفع النسخة إلى مستودع النسخ. راجع الرمز والمستودع والمفتاح.'});}
+      const status=await libraryBackupStatus(adminStore);
+      if(result.skipped==='not_configured')return send(req,res,409,{...status,error:'النسخ الاحتياطي غير مهيّأ: أضف متغيرات البيئة الناقصة في Render.'});
+      return send(req,res,200,status);
     }
     if(p==='/api/admin/drive/status'&&req.method==='GET'){
       try{const d=await listDriveFolder();return send(req,res,200,{connected:true,rootId:libraryDriveRoot(),rootName:d.folder.name||'الأصول',topLevelItems:d.files.length,pdfCount:d.files.filter(f=>f.mimeType==='application/pdf').length,folderCount:d.files.filter(f=>f.mimeType==='application/vnd.google-apps.folder').length,readOnly:true});}catch(error){return send(req,res,503,{connected:false,rootId:libraryDriveRoot(),error:error.message||'تعذر الاتصال بأرشيف Drive.'});}
