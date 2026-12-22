@@ -11,9 +11,11 @@ const curationBytes=fs.readFileSync(new URL('../data/judicial-curation.json',imp
 const curation=JSON.parse(curationBytes).entries||{};
 const referenceBytes=fs.readFileSync(new URL('../data/appeal-reference-overrides.json',import.meta.url));
 const referenceOverrides=JSON.parse(referenceBytes).entries||{};
+const dateCorrectionBytes=fs.readFileSync(new URL('../data/judicial-date-corrections.json',import.meta.url));
+const dateCorrections=JSON.parse(dateCorrectionBytes).entries||{};
 const nationalCurationBytes=fs.readFileSync(new URL('../data/national-curation.json',import.meta.url));
 const nationalCuration=JSON.parse(nationalCurationBytes);
-const fingerprint=createHash('sha256').update(indexBytes).update(curationBytes).update(referenceBytes).update(nationalCurationBytes).digest('hex');
+const fingerprint=createHash('sha256').update(indexBytes).update(curationBytes).update(referenceBytes).update(dateCorrectionBytes).update(nationalCurationBytes).digest('hex');
 const rows=JSON.parse(brotliDecompressSync(indexBytes)).rows;
 const indexedIds=new Set(rows.map(row=>'jc:'+row[0]));
 const db=new DatabaseSync(file);
@@ -59,6 +61,8 @@ try{
     const old=byId.get(id);if(!old)continue;
     update.run(old.category,ref.decisionNumber||'',ref.decisionNumber||'',old.decision_number,ref.caseNumber||'',ref.caseNumber||'',old.case_number,'',old.rowid);
   }
+  const fixDate=db.prepare('UPDATE documents SET date=?,decision_number=CASE WHEN ?<>\'\' THEN ? ELSE decision_number END WHERE id=?');
+  for(const [id,fix] of Object.entries(dateCorrections))fixDate.run(fix.date,fix.decisionNumber||'',fix.decisionNumber||'',id);
   for(const item of nationalCuration.remove||[]){
     const old=db.prepare('SELECT rowid,id,title,body FROM documents WHERE id=?').get(item.id);if(!old)continue;
     deleteFts.run(old.rowid,old.title,brotliDecompressSync(old.body).toString('utf8'));
