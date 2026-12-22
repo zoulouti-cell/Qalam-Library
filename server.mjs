@@ -33,6 +33,7 @@ import { auditReport,auditCard,fixCard,decisionKey,isCardKind } from './src/card
 import { RefIndex, articleText } from './src/ref-index.mjs';
 import { cleanFollow, followId, digest, digestMail, MAX_FOLLOWS } from './src/follows.mjs';
 import { applyFolders, exportFolder } from './src/research-folders.mjs';
+import { isOriginalNavigation, originalNoticePage } from './src/original-notice.mjs';
 import { publicationCategory,readinessOf,lawNumberOf, dueReports,renderReport,makeObservation,mergeLegislativeObservation,mayAutoPublish,tickerWindowStart,titleNeedsArabic,canAutoPublishAfterRelease,scheduleAfterRelease,moveLawsToLawSections,lawStagesComplete,publicationRecord,effectiveToday,partnerUpdates,recentUpdates,tickerItems,isTickerItem,PUBLICATION_DELAY_MS,REPORTS } from './src/legal-monitoring.mjs';
 import { KINDS as CONTRIB_KINDS,NOTE_TYPES,STATUSES as CONTRIB_STATUSES,LIMITS as CONTRIB_LIMITS,extractFileText,sniffOriginal,safeFileName,newFileId,ORIGINAL_MIME,originalsSection,originalDriveName,validateAddition,validateNote,draftFromContribution,userView as contributionView,contributionMail,ownerContributionMail,oneLine as contribLine,cleanText as contribClean } from './src/contributions.mjs';
 
@@ -366,6 +367,7 @@ const headers={
   'Permissions-Policy':'microphone=(self), camera=(), geolocation=()',
 };
 function send(req,res,status,value,type='application/json; charset=utf-8'){
+  if(status>=400&&type.startsWith('application/json')&&value&&typeof value==='object'&&!Buffer.isBuffer(value)&&isOriginalNavigation(req)){type='text/html; charset=utf-8';value=originalNoticePage(status);}
   let body=Buffer.isBuffer(value)?value:Buffer.from(type.startsWith('application/json')?JSON.stringify(value):String(value));
   const out={...headers,'Content-Type':type,'Cache-Control':'no-store'};
   if(body.length>1500&&/json|text|javascript|svg/.test(type)){
